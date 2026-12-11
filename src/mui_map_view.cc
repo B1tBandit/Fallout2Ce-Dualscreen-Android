@@ -318,8 +318,8 @@ void MuiMapView::build(MuiContext& ui, const std::string& id, const MuiRect& rec
     tappedTile = -1;
     tapStarted = false;
     tapped = false;
-    if (renderedTheme != settings.touch.bottom_theme) {
-        renderedTheme = settings.touch.bottom_theme;
+    if (renderedTheme != muiSurfaceTheme()) {
+        renderedTheme = muiSurfaceTheme();
         textureValid = false;
     }
     if (isEmpty()) {

@@ -1,5 +1,6 @@
 #include "dev_autotest.h"
 #include "mui.h"
+#include "mui_gameskin.h"
 #include "mui_icons.h"
 #include "mui_layout.h"
 #include "mui_screens.h"
@@ -381,7 +382,9 @@ namespace {
             }
 
             float radius = ui.dp(6.0f);
-            muiFillRoundRect(row, radius, dimmed(pressed ? theme.buttonPressed : (done ? theme.well : theme.button), mirror));
+            // The Fallout theme: on the dark of the game's reply window.
+            MuiColor idle = muiSkinFallout() && !muiSkinPipboy() ? theme.well : theme.button;
+            muiFillRoundRect(row, radius, dimmed(pressed ? theme.buttonPressed : (done ? theme.well : idle), mirror));
             muiStrokeRoundRect(row, radius, ui.dp(done ? 1.5f : 1.0f), dimmed(pressed || done ? theme.accent : theme.buttonBorder, mirror));
             if (reaction != -1) {
                 muiFillRoundRect({ row.x, row.y + ui.dp(4.0f), ui.dp(4.0f), row.h - ui.dp(8.0f) }, ui.dp(2.0f), dimmed(tint, mirror));
@@ -695,7 +698,7 @@ namespace {
             bool pressed;
             bool tapped = ui.touchable("talk.options." + std::to_string(index), touchRect, &pressed);
 
-            muiFillRoundRect(optionRect, ui.dp(6.0f), pressed ? theme.buttonPressed : theme.button);
+            muiFillRoundRect(optionRect, ui.dp(6.0f), pressed ? theme.buttonPressed : (muiSkinFallout() && !muiSkinPipboy() ? theme.well : theme.button));
             muiStrokeRoundRect(optionRect, ui.dp(6.0f), ui.dp(1.0f), pressed ? theme.accent : theme.buttonBorder);
 
             MuiColor color = theme.text;
@@ -942,8 +945,11 @@ namespace {
             pressed = pressed && supported;
 
             MuiColor fill = pressed ? theme.buttonPressed : (active ? theme.buttonPrimary : theme.button);
-            muiFillRoundRect(cell, ui.dp(6.0f), fill);
-            muiStrokeRoundRect(cell, ui.dp(6.0f), ui.dp(1.0f), active || pressed ? theme.accent : theme.buttonBorder);
+            // The Fallout theme: one of the game's buttons, lit when chosen.
+            if (!muiGameTab(ui, cell, pressed, active)) {
+                muiFillRoundRect(cell, ui.dp(6.0f), fill);
+                muiStrokeRoundRect(cell, ui.dp(6.0f), ui.dp(1.0f), active || pressed ? theme.accent : theme.buttonBorder);
+            }
 
             std::u32string label = partyText(kTextPartyDispositions + disposition, kPartyDispositionFallbacks[disposition]);
             float size = muiFitTextSize(label, cell.w - ui.dp(6.0f), ui.dp(13.0f), ui.dp(8.0f));
@@ -1269,8 +1275,11 @@ bool muiTabButton(MuiContext& ui, const std::string& id, const MuiRect& rect, Mu
     bool tapped = ui.touchable(id, rect, &pressed);
     MuiColor fill = pressed ? theme.buttonPressed : (active ? theme.buttonPrimary : theme.button);
     MuiColor iconColor = active && !pressed ? theme.buttonPrimaryText : theme.accent;
-    muiFillRoundRect(rect, ui.dp(theme.radius), fill);
-    muiStrokeRoundRect(rect, ui.dp(theme.radius), ui.dp(theme.borderWidth), pressed || active ? theme.accent : theme.buttonBorder);
+    // The Fallout theme: one of the game's buttons, lit when chosen.
+    if (!muiGameTab(ui, rect, pressed, active)) {
+        muiFillRoundRect(rect, ui.dp(theme.radius), fill);
+        muiStrokeRoundRect(rect, ui.dp(theme.radius), ui.dp(theme.borderWidth), pressed || active ? theme.accent : theme.buttonBorder);
+    }
     muiDrawIcon(icon, rect.centerX(), rect.centerY(), std::min(rect.w, rect.h) * 0.46f, ui.dp(2.2f), iconColor);
 
     if (tapped && !active) {

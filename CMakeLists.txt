@@ -378,6 +378,8 @@ set(FALLOUT_PLATFORM_SOURCES
     "src/mui_skin.cc"
     "src/mui_gameskin.cc"
     "src/mui_gameskin.h"
+    "src/art_upscale.cc"
+    "src/art_upscale.h"
     "src/mui_skin.h"
     "src/gamepad.h"
     "src/touch_controls.cc"
@@ -993,6 +995,7 @@ if(UNIX AND NOT ANDROID AND NOT IOS AND NOT CMAKE_SYSTEM_NAME MATCHES "Emscripte
     ce_add_test(suspend_slot_test "src/save_catalog.cc" "src/save_records.cc" "src/save_storage.cc")
     ce_add_test(game_catalog_test "src/game_catalog.cc" "src/save_storage.cc")
     ce_add_test(suspend_gate_test)
+    ce_add_test(art_upscale_test "src/art_upscale.cc")
     ce_add_test(sound_tempo_test "src/sound_tempo.cc")
     ce_add_test(mui_layout_test "src/mui_layout.cc")
     ce_add_test(mui_screen_layouts_test "src/mui_screen_layouts.cc" "src/mui_layout.cc")

@@ -247,7 +247,7 @@
 {334}{}{Load this save?}
 {335}{}{It was made with other game files and will likely not load right.}
 {336}{}{Game files}
-{337}{}{Mods: %d · saves: %d}
+{337}{}{Mods: %d Â· saves: %d}
 {338}{}{Replace game}
 {339}{}{New build or new mods; saves and settings stay}
 {340}{}{Import saves}
@@ -342,6 +342,9 @@
 {968}{}{List}
 {969}{}{Map}
 {970}{}{Switch view}
+{975}{}{Top screen theme}
+{976}{}{Sharpen the game's art}
+{977}{}{Portraits and pictures redrawn at higher resolution, the Fallout theme's metal in a finer grain}
 
 // Short derived-stat labels for the bottom screen.
 {928}{}{AC}
