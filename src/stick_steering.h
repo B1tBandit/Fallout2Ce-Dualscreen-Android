@@ -88,6 +88,11 @@ int stickSteeringDiscreteRotation(
     float* crossTrackError,
     const std::function<int(int, int)>& neighborTile);
 
+// Projects a screen-space stick heading ([dirX], [dirY]) into automap space
+// and snaps it to the 8 compass directions (biasing toward the 4 cardinal
+// hallway axes) with hysteresis stored in [*octant].
+bool stickSteeringMapHeading(float dirX, float dirY, int* octant, float* outX, float* outY);
+
 } // namespace fallout
 
 #endif /* FALLOUT_STICK_STEERING_H_ */

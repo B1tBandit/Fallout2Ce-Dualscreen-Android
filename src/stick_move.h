@@ -30,6 +30,10 @@ bool stickMoveHandleBack();
 bool stickMoveHandleCycle(int delta);
 bool stickMoveHandleRadialDpad(int delta);
 
+// Smoothed 8-way compass heading for map arrows while left-stick steering is
+// active, avoiding hex zig-zag jitter on North/South travel.
+bool stickMoveMapHeading(float* outX, float* outY);
+
 // Autotest inspection helpers.
 int stickMoveCombatCursorTile();
 Object* stickMoveFocusedInteractable();

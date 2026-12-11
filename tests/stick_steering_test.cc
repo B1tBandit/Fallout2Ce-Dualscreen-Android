@@ -235,6 +235,39 @@ void testNoOpHexAtMapEdge()
     }
 }
 
+void testMapHeadingSnapping()
+{
+    int octant = -1;
+    float hx = 0.0f;
+    float hy = 0.0f;
+
+    // NW/SE isometric hallway maps to pure North / South on the automap.
+    assert(stickSteeringMapHeading(-0.8f, -0.6f, &octant, &hx, &hy));
+    assert(std::fabs(hx) < 1e-4f && std::fabs(hy + 1.0f) < 1e-4f);
+
+    octant = -1;
+    assert(stickSteeringMapHeading(0.8f, 0.6f, &octant, &hx, &hy));
+    assert(std::fabs(hx) < 1e-4f && std::fabs(hy - 1.0f) < 1e-4f);
+
+    // Horizontal automap hallway (screen NE/E average) locks to pure East.
+    octant = -1;
+    assert(stickSteeringMapHeading(0.97f, -0.24f, &octant, &hx, &hy));
+    assert(std::fabs(hx - 1.0f) < 1e-4f && std::fabs(hy) < 1e-4f);
+
+    // Straight up on screen moves diagonally NE across the automap.
+    octant = -1;
+    assert(stickSteeringMapHeading(0.0f, -1.0f, &octant, &hx, &hy));
+    assert(hx > 0.6f && hy < -0.6f);
+
+    // Hysteresis holds the locked axis across the 28-deg boundary (map angle ~32.8 deg).
+    octant = -1;
+    assert(stickSteeringMapHeading(0.99f, 0.05f, &octant, &hx, &hy));
+    assert(octant == 1); // SE diagonal when unlocked
+    octant = 0; // East
+    assert(stickSteeringMapHeading(0.99f, 0.05f, &octant, &hx, &hy));
+    assert(octant == 0); // Held on East by hysteresis
+}
+
 } // namespace
 
 int main()
@@ -245,6 +278,7 @@ int main()
     testWallSlidingAndDoorwayFunnel();
     testDiscreteCombatStep();
     testNoOpHexAtMapEdge();
+    testMapHeadingSnapping();
     std::printf("stick_steering_test: ok\n");
     return 0;
 }

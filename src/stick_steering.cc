@@ -210,4 +210,65 @@ int stickSteeringDiscreteRotation(
     return bestRotation;
 }
 
+bool stickSteeringMapHeading(float dirX, float dirY, int* octant, float* outX, float* outY)
+{
+    if (outX == nullptr || outY == nullptr) {
+        return false;
+    }
+
+    // Invert the isometric hex projection into automap grid space (+x right, +y down).
+    float mapX = dirX / 32.0f - dirY / 24.0f;
+    float mapY = dirX / 64.0f + dirY / 16.0f;
+    if (mapX * mapX + mapY * mapY < 1e-10f) {
+        return false;
+    }
+
+    constexpr float kTwoPi = 6.283185307f;
+    constexpr float kPi = 3.141592654f;
+    constexpr float kOctant = kTwoPi / 8.0f;
+    // Slightly wider cardinal sectors (28 deg vs 17 deg) so walking along
+    // walls or hallways locks cleanly onto the 90-degree map axes.
+    constexpr float kCardinalHalf = 28.0f * (kPi / 180.0f);
+    constexpr float kDiagonalHalf = kOctant - kCardinalHalf;
+    constexpr float kHysteresis = 7.0f * (kPi / 180.0f);
+
+    float angle = std::atan2(mapY, mapX);
+    if (angle < 0.0f) {
+        angle += kTwoPi;
+    }
+
+    auto angleDiff = [&](float a, float b) {
+        float d = std::fmod(a - b + kTwoPi + kPi, kTwoPi) - kPi;
+        return std::fabs(d);
+    };
+
+    int chosen = octant != nullptr ? *octant : -1;
+    if (chosen >= 0 && chosen < 8) {
+        float half = (chosen & 1) == 0 ? kCardinalHalf : kDiagonalHalf;
+        if (angleDiff(angle, chosen * kOctant) <= half + kHysteresis) {
+            float snapped = chosen * kOctant;
+            *outX = std::cos(snapped);
+            *outY = std::sin(snapped);
+            return true;
+        }
+    }
+
+    int best = 0;
+    for (int i = 0; i < 8; i++) {
+        float half = (i & 1) == 0 ? kCardinalHalf : kDiagonalHalf;
+        if (angleDiff(angle, i * kOctant) <= half + 1e-4f) {
+            best = i;
+            break;
+        }
+    }
+
+    if (octant != nullptr) {
+        *octant = best;
+    }
+    float snapped = best * kOctant;
+    *outX = std::cos(snapped);
+    *outY = std::sin(snapped);
+    return true;
+}
+
 } // namespace fallout

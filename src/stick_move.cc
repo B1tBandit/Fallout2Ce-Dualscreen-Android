@@ -48,6 +48,7 @@ namespace {
 
     StickSteeringState gSteeringState;
     int gLastElevation = -1;
+    int gMapHeadingOctant = -1;
 
     bool gCursorMode = false;
     bool gCameraFollowPaused = false;
@@ -574,6 +575,7 @@ void stickMoveSuspend()
 {
     animationCancelDudeSteering();
     gSteeringState.reset();
+    gMapHeadingOctant = -1;
     gCombatStickHeld = false;
     gCombatSteering.reset();
     clearNearbyFocus();
@@ -831,6 +833,27 @@ bool stickMoveHandleRadialDpad(int delta)
     }
     touchControlsRadialMenuStep(delta);
     return true;
+}
+
+bool stickMoveMapHeading(float* outX, float* outY)
+{
+    if (!stickMoveIsEnabled() || isInCombat() || !gSteeringState.hasHeading) {
+        gMapHeadingOctant = -1;
+        return false;
+    }
+    int anchorTile = -1;
+    int currentRotation = -1;
+    if (!animationDudeSteeringStep(&anchorTile, &currentRotation)) {
+        gMapHeadingOctant = -1;
+        return false;
+    }
+
+    return stickSteeringMapHeading(
+        gSteeringState.lastDirX,
+        gSteeringState.lastDirY,
+        &gMapHeadingOctant,
+        outX,
+        outY);
 }
 
 int stickMoveCombatCursorTile()
