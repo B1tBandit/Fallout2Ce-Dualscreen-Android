@@ -110,6 +110,35 @@ namespace {
     constexpr int kTextTopTheme = 975;
     constexpr int kTextArtUpscale = 976;
     constexpr int kTextArtUpscaleNote = 977;
+    // Screen placement (docs/screen-placement.md, ce.msg 1200-1216).
+    constexpr int kTextScreenPlacement = 1200;
+    constexpr int kTextPlaceBottom = 1211;
+    constexpr int kTextPlaceTop = 1212;
+    constexpr int kTextCreationLayout = 1213;
+    constexpr int kTextCreationEditorTop = 1214;
+    constexpr int kTextCreationSheetTop = 1215;
+
+    // A row of the screen placement group: its setting and label.
+    struct PlaceRow {
+        int TouchSettings::* field;
+        int textId;
+        const char* fallback;
+    };
+
+    constexpr PlaceRow kPlaceRows[] = {
+        { &TouchSettings::place_creation, 1201, "Character creation" },
+        { &TouchSettings::place_character, 1202, "Character" },
+        { &TouchSettings::place_inventory, 1203, "Inventory" },
+        { &TouchSettings::place_pipboy, 1204, "Pip-Boy" },
+        { &TouchSettings::place_automap, 1205, "Map" },
+        { &TouchSettings::place_loot, 1206, "Loot" },
+        { &TouchSettings::place_worldmap, 1207, "World map" },
+        { &TouchSettings::place_elevator, 1208, "Elevator" },
+        { &TouchSettings::place_loadsave, 1209, "Load / save" },
+        { &TouchSettings::place_preferences, 1210, "Settings (in a game)" },
+    };
+
+    constexpr int kPlaceRowCount = sizeof(kPlaceRows) / sizeof(kPlaceRows[0]);
     constexpr int kTextDualScreen = 900;
     constexpr int kTextDualScreenNote = 901;
     constexpr int kTextTacticalViewNote = 374;
@@ -231,6 +260,9 @@ namespace {
         int barterLayout;
         bool dialogueTapSkip;
         bool barterConfirm;
+        // Screen placement, in `kPlaceRows` order: 0 - bottom, 1 - top.
+        int place[kPlaceRowCount];
+        int creationLayout;
         int bottomTheme;
         int topTheme;
         bool artUpscale;
@@ -282,6 +314,10 @@ namespace {
         values.barterLayout = settings.touch.barter_layout;
         values.dialogueTapSkip = settings.touch.dialogue_tap_skip;
         values.barterConfirm = settings.touch.barter_confirm;
+        for (int index = 0; index < kPlaceRowCount; index++) {
+            values.place[index] = settings.touch.*kPlaceRows[index].field;
+        }
+        values.creationLayout = settings.touch.creation_layout;
         values.perfMode = settings.touch.perf_mode == "saver" ? 1 : 0;
         values.bottomDimSeconds = settings.touch.bottom_dim_seconds;
         values.bottomTextSize = settings.touch.bottom_text_size;
@@ -333,6 +369,10 @@ namespace {
         values.barterLayout = TouchSettings().barter_layout;
         values.dialogueTapSkip = TouchSettings().dialogue_tap_skip;
         values.barterConfirm = TouchSettings().barter_confirm;
+        for (int index = 0; index < kPlaceRowCount; index++) {
+            values.place[index] = TouchSettings().*kPlaceRows[index].field;
+        }
+        values.creationLayout = TouchSettings().creation_layout;
         values.perfMode = 0;
         values.bottomDimSeconds = 60;
         values.bottomTextSize = 100;
@@ -434,6 +474,10 @@ namespace {
         settings.touch.barter_layout = values.barterLayout;
         settings.touch.dialogue_tap_skip = values.dialogueTapSkip;
         settings.touch.barter_confirm = values.barterConfirm;
+        for (int index = 0; index < kPlaceRowCount; index++) {
+            settings.touch.*kPlaceRows[index].field = values.place[index];
+        }
+        settings.touch.creation_layout = values.creationLayout;
         settings.touch.bottom_theme = values.bottomTheme;
         settings.touch.top_theme = values.topTheme;
         settings.touch.art_upscale = values.artUpscale;
@@ -966,6 +1010,27 @@ namespace {
             row.set = [](Values& values, float value) { values.mapFilter = static_cast<int>(value); };
             rows.push_back(row);
         }
+        // Last in the section: a header groups the rows after it.
+        // Which screen each game screen opens on while dual screen is on.
+        header(Section::Display, kTextScreenPlacement, "Screen placement");
+        for (int index = 0; index < kPlaceRowCount; index++) {
+            Row row { Section::Display, RowKind::Choice, kPlaceRows[index].textId, kPlaceRows[index].fallback, Origin::Port };
+            row.options = { kTextPlaceBottom, kTextPlaceTop };
+            row.optionsFromCe = true;
+            row.get = [index](const Values& values) { return static_cast<float>(values.place[index]); };
+            row.set = [index](Values& values, float value) { values.place[index] = static_cast<int>(value); };
+            rows.push_back(row);
+
+            // Right under the character creation row: how creation uses both screens.
+            if (kPlaceRows[index].field == &TouchSettings::place_creation) {
+                Row layout { Section::Display, RowKind::Choice, kTextCreationLayout, "Character creation layout", Origin::Port };
+                layout.options = { kTextCreationEditorTop, kTextCreationSheetTop };
+                layout.optionsFromCe = true;
+                layout.get = [](const Values& values) { return static_cast<float>(values.creationLayout); };
+                layout.set = [](Values& values, float value) { values.creationLayout = static_cast<int>(value); };
+                rows.push_back(layout);
+            }
+        }
 
         return rows;
     }
@@ -979,7 +1044,14 @@ namespace {
         explicit PreferencesScreen(bool inGame);
         ~PreferencesScreen() override;
 
-        MuiSurface surface() override { return inGame ? muiGameScreenSurface() : MuiSurface::Top; }
+        // In a game: where its placement setting put it when it opened, so
+        // applying a new placement moves it the next time it opens.
+        MuiSurface surface() override { return inGame ? muiPlacedSurface(this) : MuiSurface::Top; }
+        bool gamePlacement(MuiGameScreen* which) override
+        {
+            *which = MuiGameScreen::Preferences;
+            return inGame;
+        }
         bool coversScreen() override { return true; }
         void build(MuiContext& ui) override;
         void back() override;
@@ -1131,7 +1203,11 @@ namespace {
             static const char* const kSizeFallbacks[] = { "Normal", "Large" };
             static const char* const kBarterFallbacks[] = { "Top", "Bottom" };
             static const char* const kThemeFallbacks[] = { "Fallout", "Classic", "Pip-Boy 2000" };
-            const char* fallback = row.textId == 1080   ? (index == 0 ? "Balanced (60)" : "Saver (30)")
+            bool placement = id == kTextPlaceBottom || id == kTextPlaceTop;
+            bool creationLayout = id == kTextCreationEditorTop || id == kTextCreationSheetTop;
+            const char* fallback = placement            ? muiPlacementChoiceName(id == kTextPlaceTop ? 1 : 0)
+                : creationLayout                        ? (id == kTextCreationSheetTop ? "Sheet on top" : "Editor on top")
+                : row.textId == 1080                    ? (index == 0 ? "Balanced (60)" : "Saver (30)")
                 : row.textId == kTextDashboardLayout    ? kDashboardFallbacks[index]
                 : row.textId == kTextScreenNav          ? kNavFallbacks[index]
                 : row.textId == kTextCombatView         ? kCombatViewFallbacks[index]

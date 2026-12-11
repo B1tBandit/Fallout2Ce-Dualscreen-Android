@@ -4745,7 +4745,9 @@ void devAutotestTick()
             } else if (fixture == 9) {
                 // Position the list without fling timing depending on GPU speed.
                 // All preference changes still go through the real widgets.
-                MuiSurface surface = muiGameScreenSurface();
+                // Where the open Settings is: it stays there while its placement changes.
+                MuiScreen* preferences = muiTopmostModal();
+                MuiSurface surface = preferences != nullptr ? preferences->surface() : muiGameScreenSurface(MuiGameScreen::Preferences);
                 int width, height;
                 muiPadOutputSize(surface, &width, &height);
                 float density = muiSurfaceMetrics(surface).pixelsPerDp * width / screenGetWidth();

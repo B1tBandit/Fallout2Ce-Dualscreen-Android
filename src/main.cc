@@ -12,6 +12,7 @@
 #include "action_log.h"
 #include "art.h"
 #include "autorun.h"
+#include "bottom_screen.h"
 #include "character_selector.h"
 #include "color.h"
 #include "content_config.h"
@@ -338,6 +339,10 @@ static void mainParseCommandLineArguments(int argc, char** argv)
             commandLineDevMap = argv[arg] + 10;
         } else if (strncmp(argv[arg], "--dev-bottom-test=", 18) == 0) {
             devAutotestSetBottomTest(argv[arg] + 18);
+#ifndef __ANDROID__
+        } else if (strcmp(argv[arg], "--dev-bottom-test") == 0) {
+            bottomScreenSetTest(1240, 1080, 2.6f);
+#endif
         } else if (strncmp(argv[arg], "--dev-autotest-scenario=", 24) == 0) {
             devAutotestSetScenario(argv[arg] + 24);
         } else if (strncmp(argv[arg], "--dev-autotest=", 15) == 0) {
