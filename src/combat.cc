@@ -2,6 +2,7 @@
 
 #include "mui_combat_panel.h"
 
+#include <algorithm>
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
@@ -24,6 +25,7 @@
 #include "game_commands.h"
 #include "game_mouse.h"
 #include "game_sound.h"
+#include "hero_appearance.h"
 #include "input.h"
 #include "interface.h"
 #include "item.h"
@@ -34,7 +36,9 @@
 #include "message.h"
 #include "mui.h"
 #include "object.h"
+#include "party_control.h"
 #include "party_member.h"
+#include "party_order_attack.h"
 #include "perk.h"
 #include "pipboy.h"
 #include "platform_compat.h"
@@ -2812,8 +2816,11 @@ void _combat_update_critter_outline_for_los(Object* critter, bool enableOutline)
 static void _combat_over()
 {
     muiCombatResetTargets();
+    partyControlEnd();
     // CE: Forget combat target selection of touch controls.
     touchControlsReset();
+    // SFALL: Party order attack - orders end with combat.
+    partyOrderAttackReset();
 
     if (_game_user_wants_to_quit == GAME_QUIT_REQUEST_NONE
         || _game_user_wants_to_quit == GAME_QUIT_REQUEST_END_COMBAT) {
@@ -2979,6 +2986,9 @@ static bool _combat_add_noncoms()
             obj->data.critter.combat.ap = actionPoints;
 
             if (combatTurnHooked(obj, false) == -1) {
+                if (_combat_end_due_to_load) {
+                    return true;
+                }
                 // Sfall only zeros _list_com.  CE defensively resets both to maintain the
                 // non-combat invariant _list_com + _list_noncom == _list_total.
                 _list_com = 0;
@@ -3201,6 +3211,7 @@ void _combat_turn_run()
 static int _combat_input()
 {
     ScopedGameMode gm(GameMode::kPlayerTurn);
+    Object* turnActor = gDude;
 
     while ((gCombatState & COMBAT_STATE_PLAYER_TURN) != 0) {
         sharedFpsLimiter.mark();
@@ -3209,7 +3220,7 @@ static int _combat_input()
             break;
         }
 
-        if ((gDude->data.critter.combat.results & (DAM_KNOCKED_OUT | DAM_DEAD | DAM_LOSE_TURN)) != 0) {
+        if (gDude != turnActor || (gDude->data.critter.combat.results & (DAM_KNOCKED_OUT | DAM_DEAD | DAM_LOSE_TURN)) != 0) {
             break;
         }
 
@@ -3231,7 +3242,7 @@ static int _combat_input()
             _combat_turn_run();
         }
 
-        if (gDude->data.critter.combat.ap <= 0 && _combat_free_move <= 0) {
+        if (gDude != turnActor || (gDude->data.critter.combat.ap <= 0 && _combat_free_move <= 0)) {
             break;
         }
 
@@ -3305,10 +3316,17 @@ static void _combat_set_move_all()
     }
 }
 
+// SFALL: Party control - the controlled critter takes the turn over.
+void combatSetTurnObject(Object* critter)
+{
+    _combat_turn_obj = critter;
+}
+
 // 0x42299C
 static int _combat_turn(Object* obj, bool reloadedDuringCombat)
 {
     _combat_turn_obj = obj;
+    bool playerInputStarted = false;
 
     attackInit(&_main_ctd, obj, nullptr, HIT_MODE_PUNCH, HIT_LOCATION_TORSO);
 
@@ -3367,7 +3385,12 @@ static int _combat_turn(Object* obj, bool reloadedDuringCombat)
                     _combat_outline_on();
                 }
 
+                playerInputStarted = true;
                 if (_combat_input() == -1) {
+                    // A synchronous load replaced both the actor and the combat state.
+                    if (_combat_end_due_to_load) {
+                        return -1;
+                    }
                     gameUiDisable(1);
                     gameMouseSetCursor(MOUSE_CURSOR_WAIT_WATCH);
                     obj->data.critter.combat.damageLastTurn = 0;
@@ -3408,14 +3431,15 @@ static int _combat_turn(Object* obj, bool reloadedDuringCombat)
         // NOTE: Uninline.
         _combat_turn_run();
 
-        if (obj == gDude) {
+        if (playerInputStarted || obj == gDude) {
             gameUiDisable(1);
             gameMouseSetCursor(MOUSE_CURSOR_WAIT_WATCH);
             interfaceBarEndButtonsRenderRedLights();
             _combat_outline_off();
             interfaceRenderActionPoints(-1, -1);
             _combat_turn_obj = nullptr;
-            interfaceRenderArmorClass(true);
+            // SFALL: Party control - no counter animation (0x422BDE).
+            interfaceRenderArmorClass(!partyControlSkipArmorClassAnimation());
             _combat_turn_obj = gDude;
         } else {
             Rect rect;
@@ -3425,7 +3449,7 @@ static int _combat_turn(Object* obj, bool reloadedDuringCombat)
         }
     }
 
-    if ((gDude->data.critter.combat.results & DAM_DEAD) != DAM_NONE) {
+    if ((partyControlRealDude()->data.critter.combat.results & DAM_DEAD) != DAM_NONE) {
         return -1;
     }
 
@@ -3439,7 +3463,11 @@ static int _combat_turn(Object* obj, bool reloadedDuringCombat)
 
 static int combatTurnHooked(Object* obj, bool reloadedDuringCombat)
 {
+    // A start hook may hand control over before _combat_turn runs. Preserve
+    // this turn's actual actor when the hook later hands the player back.
+    _combat_turn_obj = obj;
     if (scriptHooks_CombatTurnStart(obj, reloadedDuringCombat)) {
+        partyControlEnd();
         _combat_turn_obj = obj;
         combatTurnHookResult = 0;
         return combatTurnHookResult;
@@ -3462,6 +3490,7 @@ static int combatTurnHooked(Object* obj, bool reloadedDuringCombat)
         // be a deliberate compatibility deviation from sfall.
         combatTurnHookResult = -1;
     }
+    partyControlEnd();
     return combatTurnHookResult;
 }
 
@@ -3603,11 +3632,14 @@ void _combat(CombatStartData* csd)
                 _gcsd = nullptr;
             }
 
-            if (curIndex < _list_com) {
+            if (_combat_end_due_to_load || curIndex < _list_com) {
                 break;
             }
 
             _combat_sequence();
+            if (_combat_end_due_to_load) {
+                break;
+            }
             curIndex = 0;
             _combatNumTurns += 1;
         } while (!_combat_should_end());
@@ -3911,7 +3943,7 @@ static int _compute_spray(Attack* attack, int accuracy, int* roundsHitMainTarget
     int ammoQuantity = *roundsFiredPtr;
 
     int criticalChance = critterGetStat(attack->attacker, STAT_CRITICAL_CHANCE);
-    int roll = randomRoll(accuracy, criticalChance, nullptr);
+    int roll = randomRoll(accuracy, criticalChance, nullptr, ROLL_CHECK_EVENT_ATTACK);
 
     if (roll == ROLL_CRITICAL_FAILURE) {
         return roll;
@@ -3951,7 +3983,7 @@ static int _compute_spray(Attack* attack, int accuracy, int* roundsHitMainTarget
     }
 
     for (int index = 0; index < mainTargetRounds; index += 1) {
-        if (randomRoll(accuracy, 0, nullptr) >= ROLL_SUCCESS) {
+        if (randomRoll(accuracy, 0, nullptr, ROLL_CHECK_EVENT_BURST_BULLET) >= ROLL_SUCCESS) {
             *roundsHitMainTargetPtr += 1;
         }
     }
@@ -4048,7 +4080,7 @@ static int attackCompute(Attack* attack)
         roll = _compute_spray(attack, accuracy, &roundsHitMainTarget, &roundsFired, anim);
     } else {
         int chance = critterGetStat(attack->attacker, STAT_CRITICAL_CHANCE);
-        roll = randomRoll(accuracy, chance - hit_location_penalty[attack->defenderHitLocation], nullptr);
+        roll = randomRoll(accuracy, chance - hit_location_penalty[attack->defenderHitLocation], nullptr, ROLL_CHECK_EVENT_ATTACK);
     }
 
     if (roll == ROLL_FAILURE) {
@@ -4178,10 +4210,12 @@ static int attackCompute(Attack* attack)
 
     // SFALL
     if ((damageType == explosionGetDamageType() || isGrenade) && ((attack->attackerFlags & DAM_HIT) != DAM_NONE || (attack->attackerFlags & DAM_CRITICAL) == DAM_NONE)) {
-        _compute_explosion_on_extras(attack, 0, isGrenade, 0);
-    } else {
-        if ((attack->attackerFlags & DAM_EXPLODE) != DAM_NONE) {
-            _compute_explosion_on_extras(attack, 1, isGrenade, 0);
+        if (!_compute_explosion_on_extras(attack, 0, isGrenade, 0)) {
+            return -1;
+        }
+    } else if ((attack->attackerFlags & DAM_EXPLODE) != DAM_NONE) {
+        if (!_compute_explosion_on_extras(attack, 1, isGrenade, 0)) {
+            return -1;
         }
     }
 
@@ -4192,7 +4226,7 @@ static int attackCompute(Attack* attack)
 
 // compute_explosion_on_extras
 // 0x423C10
-void _compute_explosion_on_extras(Attack* attack, bool isFromAttacker, bool isGrenade, bool noDamage)
+bool _compute_explosion_on_extras(Attack* attack, bool isFromAttacker, bool isGrenade, bool noDamage, ExplosionHook hook)
 {
     Object* targetObj;
 
@@ -4215,7 +4249,7 @@ void _compute_explosion_on_extras(Attack* attack, bool isFromAttacker, bool isGr
 
     if (explosionTile == -1) {
         debugPrint("\nError: compute_explosion_on_extras: Called with bad target/tileNum");
-        return;
+        return true;
     }
 
     int ringTileIdx;
@@ -4225,7 +4259,51 @@ void _compute_explosion_on_extras(Attack* attack, bool isFromAttacker, bool isGr
     int ringFirstTile = explosionTile;
 
     // SFALL
-    int maxTargets = explosionGetMaxTargets();
+    int maxTargets = std::clamp(explosionGetMaxTargets(), 0, EXPLOSION_TARGET_COUNT);
+    const int elevation = attack->attacker->elevation;
+    ObjectRef attacker(attack->attacker);
+    ObjectRef defender(attack->defender);
+    ObjectRef intendedTarget(attack->intendedTarget);
+    ObjectRef weapon(attack->weapon);
+    ObjectRef extras[EXPLOSION_TARGET_COUNT];
+    for (int index = 0; index < attack->extrasLength; index++) {
+        extras[index].reset(attack->extras[index]);
+    }
+
+    auto checkParticipants = [&]() {
+        if (!objectIsOnMap(attacker.get()) || attack->attacker->elevation != elevation
+            || attack->weapon != weapon.get()) {
+            attack->extrasLength = 0;
+            return false;
+        }
+        if (attack->defender != nullptr && !objectIsOnMap(defender.get())) {
+            if (hook != ExplosionHook::Explode) {
+                return false;
+            }
+            attack->defender = nullptr;
+            targetObj = nullptr;
+        }
+        if (attack->intendedTarget != nullptr && !objectIsOnMap(intendedTarget.get())) {
+            if (hook != ExplosionHook::Explode) {
+                return false;
+            }
+            attack->intendedTarget = nullptr;
+        }
+        int kept = 0;
+        for (int index = 0; index < attack->extrasLength; index++) {
+            if (objectIsOnMap(extras[index].get())) {
+                extras[kept].reset(extras[index].get());
+                attack->extras[kept] = attack->extras[index];
+                attack->extrasDamage[kept] = attack->extrasDamage[index];
+                attack->extrasFlags[kept] = attack->extrasFlags[index];
+                attack->extrasKnockback[kept] = attack->extrasKnockback[index];
+                attack->extrasHitLocation[kept] = attack->extrasHitLocation[index];
+                kept++;
+            }
+        }
+        attack->extrasLength = kept;
+        return true;
+    };
     // Check adjacent tiles for possible targets, going ring-by-ring
     while (attack->extrasLength < maxTargets) {
         if (radius != 0 && (tile == -1 || (tile = tileGetTileInDirection(tile, rotation, 1)) != ringFirstTile)) {
@@ -4255,7 +4333,22 @@ void _compute_explosion_on_extras(Attack* attack, bool isFromAttacker, bool isGr
             break;
         }
 
-        Object* obstacle = _obj_blocking_at(targetObj, tile, attack->attacker->elevation);
+        Object* obstacle = _obj_blocking_at(targetObj, tile, elevation);
+        // SFALL: HOOK_ONEXPLOSION (not while the AI weighs its weapons).
+        if (hook != ExplosionHook::Skip) {
+            Object* original = obstacle;
+            ObjectRef originalRef(original);
+            if (scriptHooks_OnExplosion(hook == ExplosionHook::Run && noDamage,
+                    attack->attacker, attack->tile, tile, &obstacle, targetObj, isGrenade)) {
+                if (!checkParticipants()) {
+                    return false;
+                }
+                if (!objectIsOnMap(obstacle) || obstacle->elevation != elevation
+                    || (obstacle == original && originalRef.get() == nullptr)) {
+                    obstacle = nullptr;
+                }
+            }
+        }
         if (obstacle != nullptr
             && FrmId(obstacle).objectType() == OBJ_TYPE_CRITTER
             && (obstacle->data.critter.combat.results & DAM_DEAD) == DAM_NONE
@@ -4264,6 +4357,9 @@ void _compute_explosion_on_extras(Attack* attack, bool isFromAttacker, bool isGr
             if (obstacle == attack->attacker) {
                 attack->attackerFlags &= ~DAM_HIT;
                 attackComputeDamage(attack, 1, 2);
+                if (!checkParticipants()) {
+                    return false;
+                }
                 attack->attackerFlags |= DAM_HIT;
                 attack->attackerFlags |= DAM_BACKWASH;
             } else {
@@ -4275,22 +4371,31 @@ void _compute_explosion_on_extras(Attack* attack, bool isFromAttacker, bool isGr
                 }
 
                 if (index == attack->extrasLength) {
-                    attack->extrasHitLocation[index] = HIT_LOCATION_TORSO;
-                    attack->extras[index] = obstacle;
+                    ObjectRef extra(obstacle);
                     attackInit(&_explosion_ctd, attack->attacker, obstacle, attack->hitMode, HIT_LOCATION_TORSO);
                     if (!noDamage) {
                         _explosion_ctd.attackerFlags |= DAM_HIT;
                         attackComputeDamage(&_explosion_ctd, 1, 2);
+                        if (!checkParticipants()) {
+                            return false;
+                        }
+                        if (!objectIsOnMap(extra.get())) {
+                            continue;
+                        }
                     }
 
+                    index = attack->extrasLength++;
+                    extras[index].reset(extra.get());
+                    attack->extras[index] = extra.get();
+                    attack->extrasHitLocation[index] = HIT_LOCATION_TORSO;
                     attack->extrasDamage[index] = _explosion_ctd.defenderDamage;
                     attack->extrasFlags[index] = _explosion_ctd.defenderFlags;
                     attack->extrasKnockback[index] = _explosion_ctd.defenderKnockback;
-                    attack->extrasLength += 1;
                 }
             }
         }
     }
+    return true;
 }
 
 // 0x423EB4
@@ -5659,7 +5764,8 @@ static void _print_tohit(unsigned char* dest, int destPitch, int accuracy)
 static char* hitLocationGetName(Object* critter, HitLocation hitLocation)
 {
     MessageListItem messageListItem;
-    messageListItem.num = 1000 + 10 * static_cast<int>(_art_alias_num(FrmId(critter).frameId<CritterFrameId>())) + hitLocation;
+    // SFALL: Hero Appearance - the player's copy by its critter.
+    messageListItem.num = 1000 + 10 * static_cast<int>(_art_alias_num(static_cast<CritterFrameId>(heroAppearanceFidDown(FrmId(critter).fid()) & 0xFFF))) + hitLocation;
     if (messageListGetItem(&gCombatMessageList, &messageListItem)) {
         return messageListItem.text;
     }
@@ -6244,7 +6350,7 @@ bool _combat_is_shot_blocked(Object* sourceObj, int from, int to, Object* target
 // 0x426D94
 int _combat_player_knocked_out_by()
 {
-    if ((gDude->data.critter.combat.results & DAM_DEAD) != DAM_NONE) {
+    if ((partyControlRealDude()->data.critter.combat.results & DAM_DEAD) != DAM_NONE) {
         return -1;
     }
 
@@ -6323,6 +6429,11 @@ void _combatKillCritterOutsideCombat(Object* critter_obj, char* msg)
 int combatGetTargetHighlight()
 {
     return _combat_highlight;
+}
+
+void combatSetTargetHighlight(int value)
+{
+    _combat_highlight = value;
 }
 
 static void criticalsInit()

@@ -205,6 +205,7 @@ namespace {
         { "libarchive - BSD License", "licenses\\libarchive.txt" },
         { "XZ Utils (liblzma) - BSD Zero Clause License", "licenses\\xz.txt" },
         { "LodePNG - zlib License", "licenses\\lodepng.txt" },
+        { "dr_mp3 - MIT-0 / Public Domain", "licenses\\dr_mp3.txt" },
         { "stb_truetype, stb_vorbis - MIT / Public Domain", "licenses\\stb.txt" },
         { "fpattern", "licenses\\fpattern.txt" },
         { "PT Mono - SIL Open Font License 1.1", "fonts\\OFL.txt" },

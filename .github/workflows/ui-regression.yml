@@ -57,6 +57,17 @@ jobs:
           cmake --build build-desktop -j"$(nproc)" --target mui_creation_layout_test
           ctest --test-dir build-desktop -R "^mui_(placement|creation_layout)_test$" --output-on-failure
 
+      - name: Unit test (sfall stubs)
+        run: |
+          cmake --build build-desktop -j"$(nproc)" --target sfall_stubs_test
+          cmake --build build-desktop -j"$(nproc)" --target sfall_vfs_test
+          ctest --test-dir build-desktop -R "^sfall_(stubs|vfs)_test$" --output-on-failure
+
+      - name: Scanner (synthetic fixtures, settings table)
+        run: |
+          cmake --build build-desktop -j"$(nproc)" --target scan_settings_test
+          ctest --test-dir build-desktop -R "^scan_" --output-on-failure
+
       - name: Unit test (mod list)
         run: |
           cmake --build build-desktop -j"$(nproc)" --target mod_list_test
