@@ -475,3 +475,12 @@
 {1308}{}{Cannot save at this time.}
 {1309}{}{Look}
 {1310}{}{Attack}
+
+# Direct left-stick map movement (Settings -> Controls)
+{1400}{}{Left stick}
+{1401}{}{Left stick on map}
+{1402}{}{Move character: left stick walks/runs, right stick pans, R3 toggles cursor}
+{1403}{}{Pan camera}
+{1404}{}{Move character}
+{1405}{}{Camera follows left stick}
+{1406}{}{Show nearby interact prompts}

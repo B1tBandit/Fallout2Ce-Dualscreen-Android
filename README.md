@@ -1,5 +1,7 @@
 # Fallout 2 Dualscreen
 
+> **Fork note (`extended` branch):** `main` on this fork mirrors upstream [`sirbilliams/Fallout2Ce-Dualscreen-Android`](https://github.com/sirbilliams/Fallout2Ce-Dualscreen-Android) and is the recommended branch to play (official APKs come from [upstream Releases](https://github.com/sirbilliams/Fallout2Ce-Dualscreen-Android/releases/latest)). This `extended` branch combines five pending upstream PRs ([PR #1](https://github.com/sirbilliams/Fallout2Ce-Dualscreen-Android/pull/1) bottom layouts and combat views, [PR #2](https://github.com/sirbilliams/Fallout2Ce-Dualscreen-Android/pull/2) top-screen Fallout theme and art scaler, [PR #3](https://github.com/sirbilliams/Fallout2Ce-Dualscreen-Android/pull/3) per-screen placement, [PR #4](https://github.com/sirbilliams/Fallout2Ce-Dualscreen-Android/pull/4) RPU and sfall compatibility, [PR #5](https://github.com/sirbilliams/Fallout2Ce-Dualscreen-Android/pull/5) direct left-stick movement) so they can be built and tested together while upstream reviews them. It is less supported than `main`.
+
 [Русская версия](README.ru.md) · [Download stable APK](https://github.com/sirbilliams/Fallout2Ce-Dualscreen-Android/releases/latest) · [Development previews](https://github.com/sirbilliams/Fallout2Ce-Dualscreen-Android/releases) · [Report a bug](https://github.com/sirbilliams/Fallout2Ce-Dualscreen-Android/issues)
 
 An unofficial Android port of [Fallout 2 Community Engine](https://github.com/fallout2-ce/fallout2-ce), built for touch, controllers, and dual-screen handhelds like the AYN Thor. On Thor, the world stays on the top screen while the lower screen handles your live map, inventory, character, Pip-Boy, dialogue choices, and barter. The base game is playable on a single Android screen too.
@@ -99,6 +101,9 @@ Details: [docs/dualscreen.md](docs/dualscreen.md).
 - **Touch:** tap to act, long press for the action menu, drag to move items, two fingers to zoom the map. Optionally the cursor follows your finger on the top screen (tap = click, hold = right click).
 - **Bottom-screen TOUCHPAD** (dashboard tool column): drag to move the cursor, tap to click, two-finger tap to right click, hold then drag to carry.
 - **Controller:** right stick moves a cursor (A / R3 click, B / R3 held right click), left stick and d-pad move focus on screens, and every button has a map action (inventory, Pip-Boy, sneak, quick use...).
+- **Direct character control.** On builds with direct steering, connect a controller and open **Settings → Controls → Left stick on map → Move character**, then select **Apply**. Tilt the left stick lightly to walk or farther to run. The right stick pans the camera. Press R3 for a precision cursor and B to exit it.
+- **Nearby interaction.** A acts on the focused object. X opens its action menu. Press Select to cycle when several objects are nearby. **Show nearby interact prompts** controls the on-screen label.
+- **Combat.** The left stick moves a hex cursor. A confirms a move or attacks the selected enemy. B clears the selection. D-pad right cycles visible enemies with the default bindings. Select still ends the turn on a tap or requests the end of combat on a hold.
 - **Remapping:** Settings → Controls has a picker for each of the 16 buttons and a reset. Stored in `[touch] gamepad_bindings`.
 
 Details: [docs/mouse-controls.md](docs/mouse-controls.md), [docs/gamepad-stage3.md](docs/gamepad-stage3.md).

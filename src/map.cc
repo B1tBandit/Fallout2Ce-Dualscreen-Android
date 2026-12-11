@@ -46,6 +46,7 @@
 #include "settings.h"
 #include "sfall_callbacks.h"
 #include "sfall_config.h"
+#include "stick_move.h"
 #include "svga.h"
 #include "text_object.h"
 #include "tile.h"
@@ -865,6 +866,7 @@ void mapNewMap()
 {
     touchControlsClearSelection();
     partyControlOnMapExit();
+    stickMoveReset();
     mapEdgeFree();
     mapSetElevation(0);
     tileSetCenter(20100, TILE_SET_CENTER_FLAG_IGNORE_SCROLL_RESTRICTIONS);
@@ -993,6 +995,7 @@ bool mapIsLoading()
 static int mapLoad(File* stream, const char* fileName)
 {
     touchControlsClearSelection();
+    stickMoveReset();
     int mapLoadSoundId = 0;
     if (!settings.system.executableIsMapper()) {
         _map_save_in_game(true);

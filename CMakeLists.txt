@@ -404,6 +404,12 @@ set(FALLOUT_PLATFORM_SOURCES
     "src/sfall_callbacks.h"
     "src/touch.cc"
     "src/gamepad.cc"
+    "src/stick_steering.cc"
+    "src/stick_steering.h"
+    "src/stick_interact.cc"
+    "src/stick_interact.h"
+    "src/stick_move.cc"
+    "src/stick_move.h"
     "src/mui_pad.cc"
     "src/mui_touchpad.cc"
     "src/mui_pad.h"
@@ -1041,6 +1047,8 @@ if(UNIX AND NOT ANDROID AND NOT IOS AND NOT CMAKE_SYSTEM_NAME MATCHES "Emscripte
     ce_add_test(mui_layout_test "src/mui_layout.cc")
     ce_add_test(mui_screen_layouts_test "src/mui_screen_layouts.cc" "src/mui_layout.cc")
     ce_add_test(mod_compat_test "src/mod_compat.cc")
+    ce_add_test(stick_steering_test "src/stick_steering.cc")
+    ce_add_test(stick_interact_test "src/stick_interact.cc")
     ce_add_test(mod_list_test "src/mod_list.cc" "src/mod_profiles.cc")
     target_include_directories(mod_list_test PRIVATE ${SDL2_INCLUDE_DIRS} ${ZLIB_INCLUDE_DIRS})
     target_link_libraries(mod_list_test ${SDL2_LIBRARIES})
