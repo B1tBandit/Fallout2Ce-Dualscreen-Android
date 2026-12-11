@@ -1230,10 +1230,10 @@ namespace {
             static const char* const kThemeFallbacks[] = { "Fallout", "Classic", "Pip-Boy 2000" };
             bool placement = id == kTextPlaceBottom || id == kTextPlaceTop;
             bool creationLayout = id == kTextCreationEditorTop || id == kTextCreationSheetTop;
-            const char* fallback = placement ? muiPlacementChoiceName(id == kTextPlaceTop ? 1 : 0)
-                : creationLayout             ? (id == kTextCreationSheetTop ? "Sheet on top" : "Editor on top")
-                : row.textId == 1080         ? (index == 0 ? "Balanced (60)" : "Saver (30)")
-                : row.textId == 1401         ? (index == 0 ? "Pan camera" : "Move character")
+            const char* fallback = placement            ? muiPlacementChoiceName(id == kTextPlaceTop ? 1 : 0)
+                : creationLayout                        ? (id == kTextCreationSheetTop ? "Sheet on top" : "Editor on top")
+                : row.textId == 1080                    ? (index == 0 ? "Balanced (60)" : "Saver (30)")
+                : row.textId == 1401                    ? (index == 0 ? "Pan camera" : "Move character")
                 : row.textId == kTextDashboardLayout    ? kDashboardFallbacks[index]
                 : row.textId == kTextScreenNav          ? kNavFallbacks[index]
                 : row.textId == kTextCombatView         ? kCombatViewFallbacks[index]

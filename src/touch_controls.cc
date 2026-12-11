@@ -601,8 +601,10 @@ void touchControlsSetCombatAttackTarget(Object* target)
         touchControlsClearCombatSelection();
         return;
     }
+    gSelectionRevision++;
     gPendingAction = TOUCH_ACTION_ATTACK;
-    gPendingTarget = target;
+    gPendingTarget.reset(target);
+    gPendingAttackTarget.reset(target);
     gPendingTile = target->tile;
     touchControlsSetGameMouseMode(GAME_MOUSE_MODE_CROSSHAIR);
     mapHintsSetAttackTarget(target);
@@ -614,8 +616,10 @@ void touchControlsSetCombatMoveTile(int tile)
         touchControlsClearCombatSelection();
         return;
     }
+    gSelectionRevision++;
     gPendingAction = TOUCH_ACTION_MOVE;
-    gPendingTarget = nullptr;
+    gPendingTarget.reset();
+    gPendingAttackTarget.reset();
     gPendingTile = tile;
     touchControlsSetGameMouseMode(GAME_MOUSE_MODE_MOVE);
     mapHintsSetMoveTile(tile);
