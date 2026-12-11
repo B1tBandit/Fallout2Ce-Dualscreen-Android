@@ -467,6 +467,37 @@ namespace {
                 y += height;
             }
         };
+
+        // In the Fallout theme, every stat and skill row uses one shared font
+        // size so neighboring rows never jump between 1x and 2x bitmap scales.
+        static const char* const kSpecialFallbacks[] = { "ST", "PE", "EN", "CH", "IN", "AG", "LK" };
+        float unifiedRowSize = size;
+        if (fallout) {
+            float gap = ui.dp(4.0f);
+            auto fitPair = [&](const std::u32string& label, const std::u32string& value) {
+                while (unifiedRowSize > ui.dp(9.0f)
+                    && muiTextWidth(label, unifiedRowSize) + gap + muiTextWidth(value, unifiedRowSize) > columnWidth) {
+                    unifiedRowSize = std::max(ui.dp(9.0f), unifiedRowSize - 0.5f);
+                }
+            };
+            for (int stat = 0; stat < 7; stat++) {
+                std::u32string label = muiDecodeGameText(muiText(kTextSpecialFirst + stat, kSpecialFallbacks[stat])) + U" " + number(stats.special[stat]);
+                fitPair(label, muiDecodeGameText(statGetValueDescription(stats.special[stat])));
+            }
+            if (custom) {
+                char points[16];
+                snprintf(points, sizeof(points), "+%d", stats.freePoints);
+                fitPair(muiDecodeGameText(muiText(kTextPoints, "Points")), muiDecodeUtf8(points));
+            }
+            fitPair(messageText(kMessageHitPoints), number(stats.hitPoints));
+            fitPair(muiDecodeGameText(statGetName(STAT_ARMOR_CLASS)), number(stats.armorClass));
+            fitPair(messageText(kMessageActionPoints), number(stats.actionPoints));
+            fitPair(muiDecodeGameText(statGetName(STAT_MELEE_DAMAGE)), number(stats.meleeDamage));
+            for (const auto& skill : stats.skills) {
+                fitPair(skill.first, number(skill.second) + U"%");
+            }
+        }
+
         auto row = [&](float x, float& y, const std::u32string& label, const std::u32string& value, MuiColor valueColor, bool points = false) {
             MuiRect line = { x, y, columnWidth, rowHeight };
             MuiColor labelColor = points ? kPoints : theme.text;
@@ -478,10 +509,7 @@ namespace {
                 return;
             }
             float gap = ui.dp(4.0f);
-            float fontSize = size;
-            while (fontSize > ui.dp(9.0f) && muiTextWidth(label, fontSize) + gap + muiTextWidth(value, fontSize) > columnWidth) {
-                fontSize = std::max(ui.dp(9.0f), fontSize - 0.5f);
-            }
+            float fontSize = unifiedRowSize;
             float valueWidth = muiTextWidth(value, fontSize);
             float labelWidth = columnWidth - gap - valueWidth;
             if (muiTextWidth(label, fontSize) <= labelWidth) {
@@ -490,8 +518,8 @@ namespace {
                 add(value, { x + columnWidth - valueWidth, y, valueWidth, height }, fontSize, valueColor, MuiAlign::End);
                 y += height;
             } else {
-                wrapped(label, x, y, columnWidth, size, labelColor, MuiAlign::Start);
-                wrapped(value, x, y, columnWidth, size, valueColor, MuiAlign::End);
+                wrapped(label, x, y, columnWidth, fontSize, labelColor, MuiAlign::Start);
+                wrapped(value, x, y, columnWidth, fontSize, valueColor, MuiAlign::End);
             }
         };
         auto header = [&](float x, float y, const std::u32string& text) {
@@ -499,7 +527,6 @@ namespace {
         };
 
         // SPECIAL: short names with the value, the game's word for it.
-        static const char* const kSpecialFallbacks[] = { "ST", "PE", "EN", "CH", "IN", "AG", "LK" };
         float y = rect.y;
         for (int stat = 0; stat < 7; stat++) {
             std::u32string label = muiDecodeGameText(muiText(kTextSpecialFirst + stat, kSpecialFallbacks[stat])) + U" " + number(stats.special[stat]);
